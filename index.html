@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <title>Busca Inteligente</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#4F46E5">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.json">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Tailwind custom color */
+    @layer utilities {
+      .bg-primary { background-color: #4F46E5; }
+      .text-primary { color: #4F46E5; }
+      .border-primary { border-color: #4F46E5; }
+    }
+  </style>
+
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+</head>
+<body class="bg-gray-50 min-h-screen flex flex-col items-center p-4 font-sans">
+
+  <header class="w-full max-w-3xl text-center my-8">
+    <h1 class="text-4xl font-bold text-gray-800">Busca Inteligente</h1>
+    <p class="text-lg text-gray-600 mt-2">Digite o que quiser e veja informações da Wikipedia.</p>
+  </header>
+
+  <main class="w-full max-w-3xl flex flex-col items-center space-y-4">
+    <form id="searchForm" class="w-full flex flex-col sm:flex-row gap-2">
+      <input
+        type="text"
+        id="searchInput"
+        placeholder="Ex.: Brasil, JavaScript, Leonardo da Vinci..."
+        class="flex-1 px-4 py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary transition"
+        required
+      />
+      <button
+        type="submit"
+        class="px-6 py-3 bg-primary text-white rounded-lg hover:bg-indigo-600 transition"
+      >Buscar</button>
+    </form>
+
+    <section id="result" class="w-full bg-white rounded-xl shadow-md p-6 hidden">
+      <h2 id="resultTitle" class="text-2xl font-semibold text-gray-800 mb-4"></h2>
+      <div id="resultContent" class="flex flex-col md:flex-row gap-6">
+        <img id="resultImage" src="" alt="Imagem da página" class="w-full md:w-48 h-48 object-cover rounded-lg hidden">
+        <p id="resultExtract" class="text-gray-700 text-lg leading-relaxed"></p>
+      </div>
+      <a id="resultLink" href="#" target="_blank" class="mt-4 inline-block text-primary underline">Ver na Wikipedia</a>
+    </section>
+
+    <p id="message" class="text-gray-500 italic"></p>
+  </main>
+
+  <footer class="w-full max-w-3xl text-center mt-12 mb-4 text-gray-400">
+    © <span id="year"></span> Busca Inteligente – Dados da <a href="https://pt.wikipedia.org" target="_blank" class="underline">Wikipedia</a>
+  </footer>
+
+  <script>
+    // Atualiza o ano no rodapé
+    document.getElementById('year').textContent = new Date().getFullYear();
+
+    const form = document.getElementById('searchForm');
+    const input = document.getElementById('searchInput');
+    const resultSection = document.getElementById('result');
+    const titleEl = document.getElementById('resultTitle');
+    const extractEl = document.getElementById('resultExtract');
+    const imageEl = document.getElementById('resultImage');
+    const linkEl = document.getElementById('resultLink');
+    const messageEl = document.getElementById('message');
+
+    const API_BASE = 'https://pt.wikipedia.org/api/rest_v1/page/summary/';
+
+    async function fetchInfo(query) {
+      const url = API_BASE + encodeURIComponent(query);
+      try {
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error('Não encontrado');
+        return await resp.json();
+      } catch (e) {
+        console.error(e);
+        return null;
+      }
+    }
+
+    function showResult(data) {
+      if (!data) {
+        resultSection.classList.add('hidden');
+        messageEl.textContent = 'Nenhum resultado encontrado. Tente outra pesquisa.';
+        return;
+      }
+
+      titleEl.textContent = data.title;
+      extractEl.textContent = data.extract;
+      linkEl.href = data.content_urls?.desktop?.page || '#';
+
+      if (data.thumbnail?.source) {
+        imageEl.src = data.thumbnail.source;
+        imageEl.alt = data.title;
+        imageEl.classList.remove('hidden');
+      } else {
+        imageEl.classList.add('hidden');
+      }
+
+      messageEl.textContent = '';
+      resultSection.classList.remove('hidden');
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const query = input.value.trim();
+      if (!query) return;
+      resultSection.classList.add('hidden');
+      messageEl.textContent = 'Carregando...';
+      const data = await fetchInfo(query);
+      showResult(data);
+    });
+
+    // PWA Service Worker registration (only on HTTPS)
+    try {
+      if (location.protocol === 'https:' && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js')
+          .then(() => console.log('Service Worker registrado'))
+          .catch(err => console.error('Erro ao registrar Service Worker:', err));
+      }
+    } catch (e) {
+      console.error('Falha ao registrar Service Worker:', e);
+    }
+  </script>
+</body>
+</html>
